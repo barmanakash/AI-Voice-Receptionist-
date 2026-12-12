@@ -20,8 +20,8 @@ class ScriptedModel:
         return self.replies.pop(0)
 
 
-def call(name, **args):
-    return AIMessage(content="", tool_calls=[{"name": name, "args": args, "id": name}])
+def call(tool_name, /, **args):
+    return AIMessage(content="", tool_calls=[{"name": tool_name, "args": args, "id": tool_name}])
 
 
 async def setup(client, email):
