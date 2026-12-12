@@ -1,0 +1,47 @@
+# Development infrastructure: MongoDB, Redis, ChromaDB.
+# Ports are bound to 127.0.0.1 only, so nothing is exposed to your network.
+# Run from this folder:  docker compose up -d
+services:
+  mongodb:
+    image: mongo:7
+    container_name: avr_mongodb
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: avr_redis
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  chromadb:
+    image: chromadb/chroma:latest   # TODO: pin an exact version before staging/production
+    container_name: avr_chromadb
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8001:8000"       # host 8001 -> container 8000 (backend uses 8000 locally)
+    environment:
+      - IS_PERSISTENT=TRUE
+    volumes:
+      - chroma_data:/data
+
+volumes:
+  mongo_data:
+  redis_data:
+  chroma_data:

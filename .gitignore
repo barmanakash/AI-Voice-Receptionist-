@@ -1,0 +1,58 @@
+# ===== Secrets (NEVER commit) =====
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+secrets/
+credentials*.json
+
+# ===== Python =====
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# ===== Node / Next.js (frontend, coming soon) =====
+node_modules/
+.next/
+out/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+npm-debug.log*
+
+# ===== Local data and generated files =====
+chroma_data/
+chroma_db/
+uploads/
+recordings/
+data/
+*.sqlite
+*.sqlite3
+*.log
+
+# ===== Large AI model files (download locally, do not push) =====
+*.onnx
+*.gguf
+*.bin
+*.safetensors
+models/
+
+# ===== Audio produced during testing =====
+*.wav
+*.mp3
+
+# ===== Editor / OS =====
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

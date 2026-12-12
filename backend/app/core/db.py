@@ -1,0 +1,55 @@
+"""Database access.
+
+Purpose: lazy MongoDB connection (the app can boot without MongoDB),
+index creation, and a health check.
+Redis and ChromaDB are not required yet (ChromaDB runs embedded in Phase 6).
+"""
+import logging
+
+from motor.motor_asyncio import AsyncIOMotorClient, AsyncIOMotorDatabase
+
+from app.core.config import Settings, get_settings
+
+logger = logging.getLogger("voice_receptionist.db")
+
+_client: AsyncIOMotorClient | None = None
+
+
+def get_database() -> AsyncIOMotorDatabase:
+    """FastAPI dependency. Tests override this with an in-memory database."""
+    global _client
+    settings = get_settings()
+    if _client is None:
+        _client = AsyncIOMotorClient(settings.mongodb_uri, tz_aware=True)
+    return _client[settings.mongodb_db_name]
+
+
+def close_client() -> None:
+    global _client
+    if _client is not None:
+        _client.close()
+        _client = None
+
+
+async def ensure_indexes(db: AsyncIOMotorDatabase) -> None:
+    await db.users.create_index("email", unique=True)
+    await db.memberships.create_index(
+        [("user_id", 1), ("organization_id", 1)], unique=True
+    )
+    await db.memberships.create_index("organization_id")
+    await db.refresh_tokens.create_index("token_hash", unique=True)
+    await db.refresh_tokens.create_index("user_id")
+    # Mongo deletes expired refresh tokens automatically.
+    await db.refresh_tokens.create_index("expires_at", expireAfterSeconds=0)
+
+
+async def check_mongo(settings: Settings) -> str:
+    client = AsyncIOMotorClient(settings.mongodb_uri, serverSelectionTimeoutMS=2000)
+    try:
+        await client.admin.command("ping")
+        return "ok"
+    except Exception as exc:  # noqa: BLE001 - report any failure as status
+        logger.warning("MongoDB check failed: %s", exc)
+        return "down"
+    finally:
+        client.close()
