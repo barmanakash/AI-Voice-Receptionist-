@@ -212,11 +212,14 @@ async function send(text, id) {
 }
 
 function hangUp() {
+  const ending = session;
   call++;
   session = null;
   stopListening();
   speechSynthesis.cancel();
   status("Call ended");
+  // Tell the server, otherwise the call stays "in progress" and later shows as abandoned.
+  if (ending && token) api("/calls/session/" + ending + "/end").catch(() => {});
 }
 
 $("login").onsubmit = async e => {

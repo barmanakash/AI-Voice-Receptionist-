@@ -48,6 +48,7 @@ class ToolContext:
         self.db, self.org_id, self.session_id = db, org_id, session_id
         self.business, self.receptionist = business, receptionist
         self.state = state  # {"details": {}, "ended": bool, "escalated": bool}
+        self.actions: list[str] = []  # tools that succeeded this turn (for call records)
 
 
 def _search(passages: list[str], query: str) -> dict:
@@ -163,4 +164,7 @@ async def run_tool(ctx: ToolContext, name: str, raw_args: dict) -> dict:
         args = model.model_validate(raw_args or {})
     except ValidationError as exc:
         return {"error": "Invalid arguments", "fields": [str(e["loc"][0]) for e in exc.errors() if e["loc"]]}
-    return await handler(ctx, args)
+    result = await handler(ctx, args)
+    if "error" not in result and result.get("done", True) and result.get("created", True):
+        ctx.actions.append(name)
+    return result

@@ -55,6 +55,21 @@ async def ensure_indexes(db: AsyncIOMotorDatabase) -> None:
     await db.agent_sessions.create_index([("organization_id", 1), ("updated_at", -1)])
     # Mongo deletes expired test conversations automatically (they contain personal details).
     await db.agent_sessions.create_index("expires_at", expireAfterSeconds=0)
+    # Phase 10: call history and analytics read by organization, newest first.
+    await db.calls.create_index([("organization_id", 1), ("started_at", -1)])
+    await db.calls.create_index([("organization_id", 1), ("session_id", 1)])
+    # Retention: Mongo deletes a call record (and its transcript) once expires_at passes.
+    # expires_at is set from CALL_RETENTION_DAYS when the call starts.
+    await db.calls.create_index("expires_at", expireAfterSeconds=0)
+    # Phase 11: telephony. A number belongs to exactly one business (global, on purpose: it is
+    # the routing table for incoming calls), and a provider call id can be accepted only once.
+    await db.phone_numbers.create_index([("provider", 1), ("number", 1)], unique=True)
+    await db.phone_numbers.create_index("organization_id")
+    await db.calls.create_index(
+        [("provider", 1), ("provider_call_id", 1)], unique=True,
+        partialFilterExpression={"provider_call_id": {"$exists": True}})
+    await db.telephony_sessions.create_index("token_hash", unique=True)
+    await db.telephony_sessions.create_index("expires_at", expireAfterSeconds=0)
 
 
 async def check_mongo(settings: Settings) -> str:

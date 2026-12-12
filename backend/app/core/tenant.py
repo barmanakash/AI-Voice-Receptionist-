@@ -27,12 +27,16 @@ class TenantCollection:
         return await self._collection.find_one(self._scope(filt))
 
     async def find_many(
-        self, filt: dict | None = None, *, limit: int = 100, sort: list | None = None
+        self, filt: dict | None = None, *, limit: int = 100, sort: list | None = None,
+        skip: int = 0, projection: dict | None = None,
     ) -> list[dict]:
-        cursor = self._collection.find(self._scope(filt))
+        """skip/projection are optional (pagination, leaving out big fields like transcripts)."""
+        cursor = self._collection.find(self._scope(filt), projection)
         if sort:
             cursor = cursor.sort(sort)
-        return await cursor.to_list(length=limit)
+        if skip:
+            cursor = cursor.skip(skip)
+        return await cursor.limit(limit).to_list(length=limit)
 
     async def count(self, filt: dict | None = None) -> int:
         return await self._collection.count_documents(self._scope(filt))

@@ -1,4 +1,4 @@
-"""Text test conversations with the receptionist (not real phone calls)."""
+"""Conversations with the receptionist: browser test calls and (Phase 11) real phone calls."""
 import logging
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -14,6 +14,7 @@ from app.core.tenant import TenantCollection
 from app.modules.agents.graph import run_agent
 from app.modules.agents.tools import ToolContext
 from app.modules.businesses.service import get_or_create_business
+from app.modules.calls import service as calls
 from app.modules.receptionist.schemas import PERSONALITY_PRESETS
 from app.modules.receptionist.service import build_greeting, get_receptionist
 
@@ -35,7 +36,11 @@ Escalation: {receptionist.get('escalation_instructions', '')}
 Saved caller details: {details or 'none'}"""
 
 
-async def start_session(db, org_id) -> dict:
+async def start_session(db, org_id, *, channel: str = "simulator", provider: str | None = None,
+                        provider_call_id: str | None = None, customer_number: str | None = None,
+                        business_number: str | None = None) -> dict:
+    """Starts a conversation and its call record. The keyword arguments are only used for real
+    phone calls (who called, which business number, the provider's call id)."""
     receptionist = await get_receptionist(db, org_id)
     business = await get_or_create_business(db, org_id)
     greeting = build_greeting(
@@ -48,6 +53,9 @@ async def start_session(db, org_id) -> dict:
         "created_at": now, "updated_at": now,
         "expires_at": now + timedelta(days=get_settings().agent_test_session_ttl_days),
     })
+    await calls.start(db, org_id, session_id, greeting, receptionist["language"], channel=channel,
+                      provider=provider, provider_call_id=provider_call_id,
+                      customer_number=customer_number, business_number=business_number)
     return {"session_id": str(session_id), "reply": greeting, "ended": False, "escalated": False}
 
 
@@ -88,5 +96,6 @@ async def send_message(db, org_id, session_id: str, text: str, llm) -> dict:
         "$set": {**state, "updated_at": utcnow()},
         "$inc": {"turns": 1},
     })
+    await calls.log_turn(db, org_id, oid, text, reply, ctx.actions, state)
     return {"session_id": session_id, "reply": reply,
             "ended": state["ended"], "escalated": state["escalated"]}

@@ -46,6 +46,7 @@ class Settings(BaseSettings):
     agent_history_messages: int = 20  # most recent transcript messages sent to the model
     agent_max_session_turns: int = 60  # caller turns per test session
     agent_test_session_ttl_days: int = 7  # test conversations are deleted after this
+    call_retention_days: int = 90  # call records and transcripts are deleted after this
 
     stt_provider: str = "faster_whisper"
     stt_model: str = "small"
@@ -54,6 +55,13 @@ class Settings(BaseSettings):
     piper_voice_hi: str = "hi_IN-pratham-medium"
     tts_provider: str = "piper"
     telephony_provider: str = "simulator"
+
+    # Telephony (Phase 11). Real calls stay disabled until all of these are set.
+    webhook_secret: str = ""  # 24+ random characters; part of the provider's callback URL
+    exotel_numbers: str = ""  # comma-separated ExoPhones this platform owns (businesses pick from these)
+    telephony_sample_rate: int = 16000  # 8000 | 16000 | 24000
+    call_silence_prompt_seconds: int = 10  # silence before "Are you still there?"
+    call_vad_threshold: float = 0.03  # speech level (0-1 of full scale); tune on real calls
 
 
 @lru_cache
