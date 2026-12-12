@@ -32,6 +32,20 @@ class Settings(BaseSettings):
     ollama_base_url: str = "http://localhost:11434"
     llm_model: str = "qwen2.5:7b"
     embedding_model: str = "nomic-embed-text"
+    llm_provider: str = "ollama"  # only "ollama" for now; cloud adapters come later
+    llm_timeout_seconds: int = 60
+
+    # Knowledge base (Phase 6)
+    chroma_path: str = "chroma_data"
+    knowledge_max_file_mb: int = 10
+    knowledge_max_documents: int = 50
+    knowledge_max_distance: float = 0.6  # cosine distance; tune for the embedding model
+
+    # AI agent limits (Phase 5)
+    agent_max_tool_iterations: int = 6  # model<->tool round trips allowed per caller turn
+    agent_history_messages: int = 20  # most recent transcript messages sent to the model
+    agent_max_session_turns: int = 60  # caller turns per test session
+    agent_test_session_ttl_days: int = 7  # test conversations are deleted after this
 
     stt_provider: str = "faster_whisper"
     tts_provider: str = "piper"

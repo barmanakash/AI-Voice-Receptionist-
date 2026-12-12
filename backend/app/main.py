@@ -11,8 +11,10 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import INSECURE_DEFAULT_JWT_SECRET, get_settings
 from app.core.db import check_mongo, close_client, ensure_indexes, get_database
+from app.modules.agents.router import router as agent_router
 from app.modules.authentication.router import router as auth_router
 from app.modules.businesses.router import router as business_router
+from app.modules.knowledge_base.router import router as knowledge_router
 from app.modules.organizations.router import router as organizations_router
 from app.modules.receptionist.router import router as receptionist_router
 
@@ -53,6 +55,8 @@ app.include_router(auth_router)
 app.include_router(organizations_router)
 app.include_router(business_router)
 app.include_router(receptionist_router)
+app.include_router(agent_router)
+app.include_router(knowledge_router)
 
 
 @app.get("/health")

@@ -44,6 +44,11 @@ async def ensure_indexes(db: AsyncIOMotorDatabase) -> None:
     # One business profile and one receptionist per organization (for now).
     await db.businesses.create_index("organization_id", unique=True)
     await db.receptionists.create_index("organization_id", unique=True)
+    # Phase 5: leads captured by the agent, and temporary text-test conversations.
+    await db.leads.create_index([("organization_id", 1), ("created_at", -1)])
+    await db.agent_sessions.create_index([("organization_id", 1), ("updated_at", -1)])
+    # Mongo deletes expired test conversations automatically (they contain personal details).
+    await db.agent_sessions.create_index("expires_at", expireAfterSeconds=0)
 
 
 async def check_mongo(settings: Settings) -> str:
