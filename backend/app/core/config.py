@@ -92,6 +92,12 @@ class Settings(BaseSettings):
     growth_minutes: int = 1000
     business_minutes: int = 3000
 
+    # Request limits (Phase 14)
+    rate_limit_enabled: bool = True
+    auth_rate_limit_per_minute: int = 10
+    rate_limit_per_minute: int = 300
+    max_request_mb: int = 12
+
 
 @lru_cache
 def get_settings() -> Settings:

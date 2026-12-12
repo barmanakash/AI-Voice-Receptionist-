@@ -7,6 +7,7 @@ import os
 # Must be set before the app is imported so get_settings() picks them up.
 os.environ["JWT_SECRET"] = "test-secret-key-that-is-long-enough-for-hs256-1234567890"
 os.environ["APP_ENV"] = "development"
+os.environ["RATE_LIMIT_ENABLED"] = "false"  # test_security.py turns it on itself
 
 import httpx  # noqa: E402
 import pytest_asyncio  # noqa: E402

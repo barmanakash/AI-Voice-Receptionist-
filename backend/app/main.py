@@ -17,6 +17,7 @@ from fastapi.responses import FileResponse
 
 from app.core.config import INSECURE_DEFAULT_JWT_SECRET, get_settings
 from app.core.db import check_mongo, close_client, ensure_indexes, get_database
+from app.core.security_middleware import install_security
 from app.modules.agents.router import router as agent_router
 from app.modules.analytics.router import router as analytics_router
 from app.modules.appointments.router import router as appointments_router
@@ -70,7 +71,11 @@ async def lifespan(app: FastAPI):
     close_client()
 
 
-app = FastAPI(title="AI Voice Receptionist API", version="0.3.0", lifespan=lifespan)
+_public_docs = settings.app_env != "production"
+app = FastAPI(title="AI Voice Receptionist API", version="0.3.0", lifespan=lifespan,
+              docs_url="/docs" if _public_docs else None, redoc_url=None,
+              openapi_url="/openapi.json" if _public_docs else None)
+install_security(app)  # added before CORS so error responses keep CORS headers
 
 app.add_middleware(
     CORSMiddleware,
