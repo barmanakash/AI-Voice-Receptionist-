@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voice simulator</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 640px; margin: 0 auto; padding: 16px; }
+  input, select, button { font: inherit; padding: 8px 12px; margin: 4px 0; }
+  .note { padding: 8px 12px; border: 1px solid #d08700; border-radius: 6px; }
+  #log p { padding: 8px 12px; border: 1px solid #8884; border-radius: 8px; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<h1>Voice simulator</h1>
+<p class="note">Simulation only, not a real phone call. Your browser may send microphone audio to its own speech service. Use headphones.</p>
+
+<form id="login">
+  <input id="email" type="email" placeholder="Email" required>
+  <input id="password" type="password" placeholder="Password" required>
+  <button>Log in</button>
+</form>
+
+<div id="phone" hidden>
+  <select id="lang" aria-label="Speech language">
+    <option value="en-IN">English</option>
+    <option value="hi-IN">हिन्दी</option>
+  </select>
+  <label><input id="server" type="checkbox"> Server speech (Whisper + Piper)</label>
+  <button id="start">Start call</button>
+  <button id="mic">Interrupt / speak</button>
+  <button id="end">Hang up</button>
+  <p id="status" role="status">Ready</p>
+  <div id="log"></div>
+  <form id="typed">
+    <input id="text" maxlength="1000" placeholder="Or type here" autocomplete="off">
+    <button>Send</button>
+  </form>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+let token = "", session = null, call = 0, rec = null, busy = false, silences = 0;
+
+const status = text => { $("status").textContent = text; };
+function add(who, text) {
+  const p = document.createElement("p");
+  p.textContent = who + ": " + text;
+  $("log").append(p);
+  p.scrollIntoView();
+}
+
+async function api(path, body) {
+  const headers = { "Content-Type": "application/json" };
+  if (token) headers.Authorization = "Bearer " + token;
+  const res = await fetch(path, { method: "POST", headers, body: body && JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    if (res.status === 401 && session) { hangUp(); $("phone").hidden = true; $("login").hidden = false; }
+    throw new Error(typeof data.detail === "string" ? data.detail : "Request failed (" + res.status + ")");
+  }
+  return data;
+}
+
+const sentences = text => text.match(/[^.!?।]+[.!?।]*/g) || [text];
+const langOf = part => /[\u0900-\u097F]/.test(part) ? "hi" : "en";
+let player = null, playback = 0;
+
+async function upload(path, options) {
+  const res = await fetch(path, { method: "POST", ...options,
+    headers: { Authorization: "Bearer " + token, ...options.headers } });
+  if (!res.ok) throw new Error("Speech request failed (" + res.status + "). Log in again or check the server.");
+  return res;
+}
+
+async function serverSpeak(text) {
+  const mine = ++playback;
+  try {
+    for (const part of sentences(text)) {
+      const res = await upload("/voice/speak", { headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: part, language: langOf(part) }) });
+      const url = URL.createObjectURL(await res.blob());
+      if (mine !== playback) return URL.revokeObjectURL(url);
+      await new Promise(done => {
+        player = new Audio(url);
+        player.done = done;
+        player.onended = player.onerror = done;
+        player.play().catch(done);
+      });
+      URL.revokeObjectURL(url);
+    }
+  } catch (err) { status(err.message); }
+}
+
+async function serverListen(id) {
+  stopListening();
+  let recorder = null;
+  const handle = rec = { abort() { if (recorder && recorder.state !== "inactive") recorder.stop(); } };
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+  } catch (err) { return status("Microphone problem: " + err.message); }
+  const release = () => stream.getTracks().forEach(t => t.stop());
+  if (handle !== rec) return release();
+  const audio = new AudioContext(), analyser = audio.createAnalyser();
+  audio.createMediaStreamSource(stream).connect(analyser);
+  const samples = new Float32Array(analyser.fftSize), chunks = [], start = Date.now();
+  let spoke = false, last = start;
+  recorder = new MediaRecorder(stream);
+  recorder.ondataavailable = e => chunks.push(e.data);
+  // Simple energy-based voice activity detection.
+  const timer = setInterval(() => {
+    analyser.getFloatTimeDomainData(samples);
+    const level = Math.sqrt(samples.reduce((sum, s) => sum + s * s, 0) / samples.length);
+    const now = Date.now();
+    if (level > 0.03) { spoke = true; last = now; }
+    if ((spoke && now - last > 1200) || now - start > (spoke ? 20000 : 7000)) handle.abort();
+  }, 100);
+  recorder.onstop = async () => {
+    clearInterval(timer);
+    release();
+    audio.close();
+    if (handle !== rec || id !== call) return;
+    if (!spoke) return noInput(id, handle);
+    status("Transcribing…");
+    try {
+      const form = new FormData();
+      form.append("file", new Blob(chunks, { type: recorder.mimeType }), "speech");
+      const res = await upload("/voice/transcribe?language=" + $("lang").value.slice(0, 2), { body: form });
+      const { text } = await res.json();
+      if (handle !== rec || id !== call) return;
+      if (!text) return noInput(id, handle);
+      silences = 0;
+      send(text, id);
+    } catch (err) { status(err.message); }
+  };
+  recorder.start();
+  status("Listening…");
+}
+
+async function noInput(id, handle) {
+  if (++silences >= 3) { await speak("I will end the call now. Goodbye."); if (id === call) hangUp(); return; }
+  if (silences === 2) await speak("Are you still there?");
+  if (handle === rec) listen(id);
+}
+
+function speak(text) {
+  if ($("server").checked) return serverSpeak(text);
+  if (!window.speechSynthesis) return Promise.resolve();
+  return Promise.all(sentences(text).map(part => new Promise(done => {
+    const u = new SpeechSynthesisUtterance(part);
+    u.lang = /[\u0900-\u097F]/.test(part) ? "hi-IN" : "en-IN";
+    u.onend = u.onerror = done;
+    speechSynthesis.speak(u);
+  })));
+}
+
+function stopListening() {
+  const old = rec;
+  rec = null;
+  if (old) old.abort();
+  playback++;
+  if (player) { player.pause(); player.done(); player = null; }
+}
+
+function listen(id) {
+  if (id !== call || !session || busy) return;
+  if ($("server").checked) return serverListen(id);
+  if (!Recognition) return status("Speech input is not supported here. Please type.");
+  stopListening();
+  const r = rec = new Recognition();
+  let heard = false, failed = false;
+  r.lang = $("lang").value;
+  r.onresult = e => { heard = true; silences = 0; send(e.results[0][0].transcript, id); };
+  r.onerror = e => {
+    if (e.error !== "no-speech" && r === rec) { failed = true; status("Microphone problem: " + e.error); }
+  };
+  r.onend = async () => {
+    if (r !== rec || heard || failed || id !== call) return;
+    noInput(id, r);
+  };
+  r.start();
+  status("Listening…");
+}
+
+async function play(data, id) {
+  add("Receptionist", data.reply);
+  status(data.escalated ? "Speaking (flagged for staff)…" : "Speaking…");
+  await speak(data.reply);
+  if (id !== call) return;
+  if (data.ended) return hangUp();
+  listen(id);
+}
+
+async function send(text, id) {
+  if (busy || !session) return;
+  busy = true;
+  stopListening();
+  speechSynthesis.cancel();
+  add("You", text);
+  status("Thinking…");
+  try {
+    const data = await api("/agent/test/sessions/" + session + "/messages", { text });
+    busy = false;
+    if (id === call) await play(data, id);
+  } catch (err) {
+    busy = false;
+    status(err.message);
+  }
+}
+
+function hangUp() {
+  call++;
+  session = null;
+  stopListening();
+  speechSynthesis.cancel();
+  status("Call ended");
+}
+
+$("login").onsubmit = async e => {
+  e.preventDefault();
+  try {
+    token = (await api("/auth/login", { email: $("email").value, password: $("password").value })).access_token;
+    $("password").value = "";
+    $("login").hidden = true;
+    $("phone").hidden = false;
+  } catch (err) { alert(err.message); }
+};
+$("start").onclick = async () => {
+  hangUp();
+  $("log").textContent = "";
+  silences = 0;
+  const id = call;
+  status("Connecting…");
+  try {
+    const data = await api("/agent/test/sessions");
+    if (id !== call) return;
+    session = data.session_id;
+    await play(data, id);
+  } catch (err) { status(err.message); }
+};
+$("mic").onclick = () => {
+  if (!session || busy) return;
+  const id = ++call;  // drops the reply that is being spoken
+  stopListening();
+  speechSynthesis.cancel();
+  listen(id);
+};
+$("end").onclick = hangUp;
+$("typed").onsubmit = e => {
+  e.preventDefault();
+  const text = $("text").value.trim();
+  if (!text || !session || busy) return;
+  $("text").value = "";
+  send(text, ++call);
+};
+</script>
+</body>
+</html>

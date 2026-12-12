@@ -48,6 +48,10 @@ class Settings(BaseSettings):
     agent_test_session_ttl_days: int = 7  # test conversations are deleted after this
 
     stt_provider: str = "faster_whisper"
+    stt_model: str = "small"
+    piper_voice_dir: str = "models/piper"
+    piper_voice_en: str = "en_US-lessac-medium"
+    piper_voice_hi: str = "hi_IN-pratham-medium"
     tts_provider: str = "piper"
     telephony_provider: str = "simulator"
 

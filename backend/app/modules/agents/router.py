@@ -8,6 +8,7 @@ from app.core.tenant import TenantCollection
 from app.modules.agents import service
 from app.modules.agents.graph import get_llm
 from app.modules.authentication.dependencies import AuthContext, require_permission
+from app.modules.businesses.service import mark_step_complete
 
 router = APIRouter(tags=["agent"])
 
@@ -39,7 +40,9 @@ async def message(
     db: AsyncIOMotorDatabase = Depends(get_database),
     llm=Depends(get_llm),
 ):
-    return await service.send_message(db, ctx.organization_id, session_id, body.text, llm)
+    turn = await service.send_message(db, ctx.organization_id, session_id, body.text, llm)
+    await mark_step_complete(db, ctx.organization_id, "test_call")
+    return turn
 
 
 @router.get("/leads")
