@@ -26,6 +26,7 @@ from app.core.security import hash_token, utcnow
 from app.core.tenant import TenantCollection
 from app.core.validators import normalize_phone
 from app.modules.agents import service as agent
+from app.modules.billing import service as billing
 from app.modules.businesses.service import mark_step_complete
 from app.modules.telephony.base import IncomingCall, TelephonyProvider
 from app.modules.telephony.exotel import SAMPLE_RATES
@@ -124,6 +125,7 @@ async def accept_call(db, settings: Settings, provider: TelephonyProvider,
     receptionist = await TenantCollection(db.receptionists, org_id).find_one()
     if not receptionist or receptionist.get("status") != "active":
         raise HTTPException(409, "The receptionist is not active")
+    await billing.require_minutes(db, org_id)  # 402: the provider moves to its next step
 
     # Replay protection: a provider call id can be used once.
     if await db.calls.find_one({"provider": PROVIDER, "provider_call_id": incoming.call_id}):

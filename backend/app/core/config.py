@@ -79,6 +79,19 @@ class Settings(BaseSettings):
     reminder_hours: int = 24
     notification_poll_seconds: int = 20
 
+    # Billing (Phase 13). Plan limits are placeholders: set your own. Prices live in Razorpay.
+    razorpay_key_id: str = ""
+    razorpay_key_secret: str = ""
+    razorpay_webhook_secret: str = ""
+    razorpay_plan_starter: str = ""
+    razorpay_plan_growth: str = ""
+    razorpay_plan_business: str = ""
+    trial_days: int = 14
+    trial_minutes: int = 30
+    starter_minutes: int = 200
+    growth_minutes: int = 1000
+    business_minutes: int = 3000
+
 
 @lru_cache
 def get_settings() -> Settings:

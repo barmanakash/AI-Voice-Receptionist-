@@ -21,6 +21,7 @@ from app.modules.agents.router import router as agent_router
 from app.modules.analytics.router import router as analytics_router
 from app.modules.appointments.router import router as appointments_router
 from app.modules.authentication.router import router as auth_router
+from app.modules.billing.router import router as billing_router
 from app.modules.businesses.router import router as business_router
 from app.modules.calls.router import router as calls_router
 from app.modules.knowledge_base.router import router as knowledge_router
@@ -93,6 +94,7 @@ app.include_router(calls_router)
 app.include_router(analytics_router)
 app.include_router(telephony_router)
 app.include_router(notifications_router)
+app.include_router(billing_router)
 
 
 @app.get("/simulator", include_in_schema=False)

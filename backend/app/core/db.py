@@ -75,6 +75,8 @@ async def ensure_indexes(db: AsyncIOMotorDatabase) -> None:
     await db.notifications.create_index([("status", 1), ("send_at", 1)])
     await db.notifications.create_index("expires_at", expireAfterSeconds=0)
     await db.notification_settings.create_index("organization_id", unique=True)
+    # Phase 13: one subscription per organization.
+    await db.subscriptions.create_index("organization_id", unique=True)
 
 
 async def check_mongo(settings: Settings) -> str:
