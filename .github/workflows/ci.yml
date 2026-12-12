@@ -1,0 +1,56 @@
+# Runs on every push to main and on every pull request.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+      - name: Run tests
+        run: pytest -q
+
+  deployment-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: No secrets file is committed
+        run: |
+          if git ls-files | grep -E '(^|/)\.env$'; then
+            echo "A .env file is tracked by git. Remove it and rotate its secrets." >&2
+            exit 1
+          fi
+
+      - name: Backup and restore scripts have valid syntax
+        run: bash -n deploy/backup.sh && bash -n deploy/restore.sh
+
+      - name: Production compose file is valid
+        env:
+          # Dummy values, only so the file can be checked. They are not real secrets.
+          DOMAIN: ci.example.com
+          MONGO_USER: ci
+          MONGO_PASSWORD: ci-password
+        run: |
+          cp .env.example .env
+          docker compose -f docker-compose.prod.yml config --quiet
+
+      - name: Backend image builds (without local speech models, to keep CI fast)
+        run: docker build --build-arg VOICE=false -t avr-backend:ci backend

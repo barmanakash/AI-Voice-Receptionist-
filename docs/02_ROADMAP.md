@@ -1,32 +1,43 @@
-# Roadmap and implementation order
+# Roadmap and implementation status
 
 Each phase must be built, run and tested before starting the next.
 
-| Phase | Scope                                              | Exit check                                   |
-|-------|----------------------------------------------------|----------------------------------------------|
-| 1     | Repo inspection, architecture (this doc set)       | Docs reviewed                                |
-| 2     | Project setup: settings, health endpoint, Docker   | `GET /health` returns ok; compose up works   |
-| 3     | Auth + multi-tenant foundation                     | Register/login; isolation tests pass         |
-| 4     | Onboarding + receptionist configuration            | Owner completes onboarding (backend done; UI waits for frontend scaffold) |
-| 5     | LangGraph agent + business tools                   | Agent tool tests pass                        |
-| 6     | Knowledge base + RAG                               | Upload, retrieve with tenant filter          |
-| 7     | Browser voice simulator                            | Talk to receptionist in browser              |
-| 8     | STT/TTS adapters                                   | Hindi + English round trip                   |
-| 9     | Appointments + CRM                                 | Verified bookings, no double booking         |
-| 10    | Call history + analytics                           | Dashboard shows real records                 |
-| 11    | Real telephony provider                            | Test call from a real number                 |
-| 12    | Notifications                                      | Email/WhatsApp confirmations                 |
-| 13    | Billing                                            | Subscription lifecycle with verified webhook |
-| 14    | Security hardening + test suite                    | All tests pass                               |
-| 15    | Deployment + docs                                  | Production guide validated                   |
+Status below is based on what is in the repository (files, tests, and the notes in
+`03_TELEPHONY.md` and `04_DEPLOYMENT.md`). "Code present" means the module and routes exist; it does
+not mean they have been run against real services. Run `pytest -q` in `backend/` to confirm tests.
 
-## Phase 2 order of work (next)
+| Phase | Scope | State |
+|-------|-------|-------|
+| 1  | Repo inspection, architecture | Done (`01_ARCHITECTURE.md`) |
+| 2  | Project setup, settings, health, Docker, CI | Backend, dev compose, prod compose and CI exist. Frontend started: sign-in, sign-up, dashboard shell and overview page written (not yet run) |
+| 3  | Auth + multi-tenant foundation | Done in backend with tests. **No email verification or password reset** |
+| 4  | Onboarding + receptionist configuration | Backend done with tests. **No onboarding UI** |
+| 5  | LangGraph agent + business tools | Code present (`modules/agents`), tests in `test_agent.py` |
+| 6  | Knowledge base + RAG | Code present (`modules/knowledge_base`). No dedicated test file found |
+| 7  | Browser voice simulator | Code present (`static/simulator.html`, served at `/simulator`) |
+| 8  | STT/TTS adapters | Code present (`modules/voice`, `requirements-voice.txt`). No dedicated test file found. Hindi quality and reply delay unmeasured |
+| 9  | Appointments + CRM | Appointments and leads present, tests in `test_booking.py`. **No separate customers (CRM) module** |
+| 10 | Call history + analytics | Done at API level, tests in `test_calls.py` (details below). No dashboard UI |
+| 11 | Real telephony provider | Exotel adapter, audio and runner with tests. **Never tested with a live account** (`03_TELEPHONY.md`) |
+| 12 | Notifications | Code present, console email tested in `test_security.py`. Real SMTP and WhatsApp not tested live |
+| 13 | Billing | Code present, Razorpay webhook signature tested in `test_security.py`. No live Razorpay test |
+| 14 | Security hardening + tests | Rate limiting, headers, monitoring, tests present. Rate limiting is in memory, one process |
+| 15 | Deployment + docs | Written (`04_DEPLOYMENT.md`, `deploy/`, `docker-compose.prod.yml`, CI). **Not yet run on a real server** |
 
-1. Backend settings, logging, FastAPI app with /health  (done in this milestone)
-2. Install and run backend locally
-3. Docker Compose with MongoDB, Redis, ChromaDB
-4. Frontend scaffold (Next.js + MUI + TS)
-5. Nginx reverse proxy and CI basics
+## What the master prompt asks for that does not exist yet
+
+- Most of the web dashboard (`frontend/` has only sign-in, sign-up, the shell and an overview page): onboarding, receptionist settings, live calls,
+  call history, appointments, customers, leads, knowledge base, phone numbers, analytics, team,
+  billing, settings. This also means no frontend Dockerfile or image.
+- Super Admin area (platform organizations, subscriptions, usage, system health).
+- `audit_logs` module (only request lines in the server log exist) and `integrations` module.
+- Email verification, forgot password and password reset.
+- Customers (CRM) records beyond leads, and CSV export of calls, customers and leads.
+- Live-call monitoring page, live transfer to staff, outbound calls, DTMF, call recording.
+- Cloud STT/TTS/LLM adapters (local models only).
+
+Definition-of-done items 12 ("dashboard displays actual database records") and 15 ("real telephony
+connected and tested") are therefore **not met yet**.
 
 ## Phase 10 status (call history + analytics)
 
@@ -39,9 +50,9 @@ Done (backend, covered by `backend/tests/test_calls.py`):
 - Call records are deleted after `CALL_RETENTION_DAYS` (TTL index on `calls.expires_at`).
 
 Not done / limits:
-- No dashboard UI yet: the frontend scaffold (Phase 2 step 4) does not exist, so the exit check
+- No dashboard UI yet: the frontend scaffold does not exist, so the exit check
   "dashboard shows real records" is met at API level only.
-- All calls are `channel=simulator`. `missed_calls` is `null` until real telephony (Phase 11);
+- All calls are `channel=simulator` until real telephony is tested. `missed_calls` is `null`;
   "abandoned" means a call never ended and silent for 30+ minutes.
 - Analytics read up to 10,000 calls per request and report `truncated: true` beyond that.
   Move to MongoDB aggregation if a tenant approaches that volume.

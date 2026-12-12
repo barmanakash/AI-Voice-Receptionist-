@@ -14,9 +14,11 @@ class Settings(BaseSettings):
         env_file=("../.env", ".env"), extra="ignore"
     )
 
-    app_env: str = "development"
+    app_env: str = "development"  # development | staging | production
     frontend_url: str = "http://localhost:3000"
     backend_url: str = "http://localhost:8000"
+    # Optional error monitoring (Phase 15). Empty = off. See app/core/monitoring.py.
+    sentry_dsn: str = ""
 
     mongodb_uri: str = "mongodb://localhost:27017"
     mongodb_db_name: str = "ai_voice_receptionist"
@@ -97,6 +99,11 @@ class Settings(BaseSettings):
     auth_rate_limit_per_minute: int = 10
     rate_limit_per_minute: int = 300
     max_request_mb: int = 12
+
+    @property
+    def is_hardened(self) -> bool:
+        """Staging is held to the same rules as production (hidden API docs, strong secrets)."""
+        return self.app_env in ("production", "staging")
 
 
 @lru_cache

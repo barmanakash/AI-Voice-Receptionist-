@@ -28,6 +28,7 @@ dist/
 build/
 coverage/
 *.tsbuildinfo
+next-env.d.ts
 npm-debug.log*
 
 # ===== Local data and generated files =====

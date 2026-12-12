@@ -5,6 +5,7 @@ Phase 3 authentication and multi-tenant foundation.
 Phase 10: call history and analytics routers are registered.
 Phase 11: telephony router (phone numbers, Exotel callback and call stream); inert unless
 TELEPHONY_PROVIDER=exotel and WEBHOOK_SECRET are configured.
+Phase 15: staging is hardened like production; optional error monitoring (SENTRY_DSN).
 """
 import asyncio
 import logging
@@ -17,6 +18,7 @@ from fastapi.responses import FileResponse
 
 from app.core.config import INSECURE_DEFAULT_JWT_SECRET, get_settings
 from app.core.db import check_mongo, close_client, ensure_indexes, get_database
+from app.core.monitoring import init_error_monitoring
 from app.core.security_middleware import install_security
 from app.modules.agents.router import router as agent_router
 from app.modules.analytics.router import router as analytics_router
@@ -38,14 +40,15 @@ from app.modules.voice.router import router as voice_router
 settings = get_settings()
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("voice_receptionist")
+init_error_monitoring(settings)  # does nothing unless SENTRY_DSN is set
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    if settings.app_env == "production" and (
+    if settings.is_hardened and (
         settings.jwt_secret == INSECURE_DEFAULT_JWT_SECRET or len(settings.jwt_secret) < 32
     ):
-        raise RuntimeError("Set a strong JWT_SECRET (32+ characters) in production")
+        raise RuntimeError("Set a strong JWT_SECRET (32+ characters) in production and staging")
     if settings.jwt_secret == INSECURE_DEFAULT_JWT_SECRET:
         logger.warning("JWT_SECRET is the insecure default. Set it in .env before real use.")
 
@@ -71,7 +74,7 @@ async def lifespan(app: FastAPI):
     close_client()
 
 
-_public_docs = settings.app_env != "production"
+_public_docs = not settings.is_hardened  # API docs are hidden in production and staging
 app = FastAPI(title="AI Voice Receptionist API", version="0.3.0", lifespan=lifespan,
               docs_url="/docs" if _public_docs else None, redoc_url=None,
               openapi_url="/openapi.json" if _public_docs else None)

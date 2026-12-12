@@ -1,0 +1,7 @@
+# Shell scripts and Docker files must keep Linux line endings, even when committed from Windows.
+# (A script with Windows line endings fails on the server with "bad interpreter".)
+*.sh text eol=lf
+Dockerfile text eol=lf
+*.template text eol=lf
+*.yml text eol=lf
+*.env.example text eol=lf
