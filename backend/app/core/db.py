@@ -70,6 +70,11 @@ async def ensure_indexes(db: AsyncIOMotorDatabase) -> None:
         partialFilterExpression={"provider_call_id": {"$exists": True}})
     await db.telephony_sessions.create_index("token_hash", unique=True)
     await db.telephony_sessions.create_index("expires_at", expireAfterSeconds=0)
+    # Phase 12: one message per event and channel; history expires.
+    await db.notifications.create_index([("organization_id", 1), ("key", 1)], unique=True)
+    await db.notifications.create_index([("status", 1), ("send_at", 1)])
+    await db.notifications.create_index("expires_at", expireAfterSeconds=0)
+    await db.notification_settings.create_index("organization_id", unique=True)
 
 
 async def check_mongo(settings: Settings) -> str:

@@ -10,6 +10,7 @@ from app.core.tenant import TenantCollection
 from app.core.text import MIN_RELEVANCE, keywords, relevance
 from app.core.validators import normalize_phone
 from app.modules.agents.booking_tools import BOOKING_TOOLS
+from app.modules.notifications import service as notifications
 from app.modules.knowledge_base import store as knowledge
 
 DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
@@ -27,6 +28,8 @@ class DetailsArgs(BaseModel):
     name: str | None = Field(None, min_length=1, max_length=100)
     phone: str | None = Field(None, max_length=30)
     email: EmailStr | None = None
+    whatsapp_opt_in: bool | None = Field(
+        None, description="True only if the caller explicitly agreed to WhatsApp messages.")
 
     @field_validator("phone")
     @classmethod
@@ -116,6 +119,9 @@ async def create_lead(ctx, args: LeadArgs):
     else:
         await col.insert_one({**fields, "session_id": ctx.session_id, "source": "test_chat",
                               "status": "new", "created_at": utcnow()})
+    await notifications.owner_alert(
+        ctx.db, ctx.org_id, "lead_alerts", str(ctx.session_id), "New lead",
+        f"{details['name']} ({details['phone']}): {args.interest}")
     return {"created": await col.find_one({"session_id": ctx.session_id}) is not None}
 
 
@@ -130,8 +136,12 @@ async def end_call(ctx, args: NoArgs):
     return {"ended": True}
 
 
-async def confirmation_unavailable(ctx, args: NoArgs):
-    return {"sent": False, "note": "Confirmation messages are not available yet."}
+async def send_confirmation(ctx, args: NoArgs):
+    queued = await TenantCollection(ctx.db.appointments, ctx.org_id).find_one(
+        {"session_id": ctx.session_id, "status": "booked"})
+    return {"sent": False, "booking_exists": queued is not None,
+            "note": "Confirmations are queued automatically if the caller gave an email or "
+                    "agreed to WhatsApp. Do not say one was sent."}
 
 
 TOOLS = {
@@ -143,7 +153,7 @@ TOOLS = {
     "create_lead": (create_lead, LeadArgs, "Record the caller's interest for staff follow-up. Needs saved name and phone."),
     "transfer_to_human": (transfer_to_human, ReasonArgs, "Use when the caller asks for a person or you cannot help."),
     "end_call": (end_call, NoArgs, "End the conversation after the caller says goodbye."),
-    "send_confirmation": (confirmation_unavailable, NoArgs, "Send a confirmation (not available yet)."),
+    "send_confirmation": (send_confirmation, NoArgs, "Explain how booking confirmations are delivered."),
     **BOOKING_TOOLS,
 }
 

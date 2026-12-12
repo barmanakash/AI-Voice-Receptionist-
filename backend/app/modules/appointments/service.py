@@ -14,6 +14,7 @@ from pymongo.errors import DuplicateKeyError
 from app.core.security import utcnow
 from app.core.tenant import TenantCollection
 from app.core.validators import to_minutes
+from app.modules.notifications import service as notifications
 
 UNIT = 300  # seconds
 
@@ -107,6 +108,7 @@ async def book(db, org_id, business, service, day, at, customer: dict, source: s
             {"$set": {**{k: v for k, v in customer.items() if v}, "last_interaction": utcnow()},
              "$setOnInsert": {"notes": "", "tags": [], "call_count": 0}},
             upsert=True)
+        await notifications.appointment_event(db, org_id, saved, "confirmed")
         return saved
     raise HTTPException(409, "That time is not available")
 
@@ -135,7 +137,9 @@ async def reschedule(db, org_id, business, appointment_id, day, at) -> dict:
                 "locks": _locks(business, service, slot["start"], seat)}})
         except DuplicateKeyError:
             continue
-        return await get_booked(db, org_id, appointment_id)
+        moved = await get_booked(db, org_id, appointment_id)
+        await notifications.appointment_event(db, org_id, moved, "rescheduled")
+        return moved
     raise HTTPException(409, "That time is not available")
 
 
@@ -143,6 +147,7 @@ async def cancel(db, org_id, appointment_id) -> None:
     doc = await get_booked(db, org_id, appointment_id)
     await TenantCollection(db.appointments, org_id).update_one(
         {"_id": doc["_id"]}, {"$set": {"status": "cancelled"}, "$unset": {"locks": ""}})
+    await notifications.appointment_event(db, org_id, doc, "cancelled")
 
 
 def view(doc: dict, zone: str) -> dict:

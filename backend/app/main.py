@@ -25,6 +25,8 @@ from app.modules.businesses.router import router as business_router
 from app.modules.calls.router import router as calls_router
 from app.modules.knowledge_base.router import router as knowledge_router
 from app.modules.leads.router import router as crm_router
+from app.modules.notifications import service as notification_service
+from app.modules.notifications.router import router as notifications_router
 from app.modules.organizations.router import router as organizations_router
 from app.modules.receptionist.router import router as receptionist_router
 from app.modules.telephony import service as telephony_service
@@ -59,7 +61,9 @@ async def lifespan(app: FastAPI):
         logger.warning("TELEPHONY_PROVIDER=%s but real calls are disabled: set WEBHOOK_SECRET "
                        "(24+ characters) and, in production, an https BACKEND_URL.",
                        settings.telephony_provider)
+    notifier = asyncio.create_task(notification_service.worker(get_database()))
     yield
+    notifier.cancel()
     if warm_up is not None:
         warm_up.cancel()
     close_client()
@@ -88,6 +92,7 @@ app.include_router(crm_router)
 app.include_router(calls_router)
 app.include_router(analytics_router)
 app.include_router(telephony_router)
+app.include_router(notifications_router)
 
 
 @app.get("/simulator", include_in_schema=False)

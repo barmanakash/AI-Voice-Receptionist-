@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 from app.core.config import get_settings
 from app.core.security import ensure_aware, utcnow
 from app.core.tenant import TenantCollection
+from app.modules.notifications import service as notifications
 
 # Checked in order: the first action found names the call's intent.
 INTENTS = [("book_appointment", "booking"), ("reschedule_appointment", "reschedule"),
@@ -70,6 +71,10 @@ async def finish(db, org_id, session_id) -> None:
         {"_id": session_id}, {"$set": {"ended": True}})
     if changed:
         call = await col.find_one({"session_id": session_id})
+        await notifications.owner_alert(
+            db, org_id, "call_summaries", str(session_id), "Call ended",
+            f"Caller: {call['customer_number'] or 'unknown'}. Intent: {call['intent']}. "
+            f"Needs staff: {'yes' if call['escalated'] else 'no'}.")
         if call["customer_number"]:
             await TenantCollection(db.customers, org_id).update_one(
                 {"phone": call["customer_number"]},

@@ -63,6 +63,22 @@ class Settings(BaseSettings):
     call_silence_prompt_seconds: int = 10  # silence before "Are you still there?"
     call_vad_threshold: float = 0.03  # speech level (0-1 of full scale); tune on real calls
 
+    # Notifications (Phase 12). "console" logs instead of sending.
+    email_provider: str = "console"  # console | smtp
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""
+    whatsapp_provider: str = "none"  # none | console | meta
+    whatsapp_token: str = ""
+    whatsapp_phone_number_id: str = ""
+    whatsapp_api_version: str = ""
+    whatsapp_template: str = ""
+    whatsapp_template_language: str = "en"
+    reminder_hours: int = 24
+    notification_poll_seconds: int = 20
+
 
 @lru_cache
 def get_settings() -> Settings:
