@@ -41,6 +41,9 @@ async def ensure_indexes(db: AsyncIOMotorDatabase) -> None:
     await db.refresh_tokens.create_index("user_id")
     # Mongo deletes expired refresh tokens automatically.
     await db.refresh_tokens.create_index("expires_at", expireAfterSeconds=0)
+    # One business profile and one receptionist per organization (for now).
+    await db.businesses.create_index("organization_id", unique=True)
+    await db.receptionists.create_index("organization_id", unique=True)
 
 
 async def check_mongo(settings: Settings) -> str:

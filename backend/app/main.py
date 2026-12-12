@@ -1,6 +1,7 @@
 """FastAPI entrypoint for the AI Voice Receptionist backend.
 
-Phase 3: authentication + multi-tenant foundation on top of the Phase 2 base.
+Phase 4: business onboarding + receptionist configuration on top of the
+Phase 3 authentication and multi-tenant foundation.
 """
 import logging
 from contextlib import asynccontextmanager
@@ -11,7 +12,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import INSECURE_DEFAULT_JWT_SECRET, get_settings
 from app.core.db import check_mongo, close_client, ensure_indexes, get_database
 from app.modules.authentication.router import router as auth_router
+from app.modules.businesses.router import router as business_router
 from app.modules.organizations.router import router as organizations_router
+from app.modules.receptionist.router import router as receptionist_router
 
 settings = get_settings()
 logging.basicConfig(level=logging.INFO)
@@ -36,7 +39,7 @@ async def lifespan(app: FastAPI):
     close_client()
 
 
-app = FastAPI(title="AI Voice Receptionist API", version="0.2.0", lifespan=lifespan)
+app = FastAPI(title="AI Voice Receptionist API", version="0.3.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -48,6 +51,8 @@ app.add_middleware(
 
 app.include_router(auth_router)
 app.include_router(organizations_router)
+app.include_router(business_router)
+app.include_router(receptionist_router)
 
 
 @app.get("/health")

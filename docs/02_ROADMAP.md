@@ -7,7 +7,7 @@ Each phase must be built, run and tested before starting the next.
 | 1     | Repo inspection, architecture (this doc set)       | Docs reviewed                                |
 | 2     | Project setup: settings, health endpoint, Docker   | `GET /health` returns ok; compose up works   |
 | 3     | Auth + multi-tenant foundation                     | Register/login; isolation tests pass         |
-| 4     | Onboarding + receptionist configuration            | Owner completes onboarding                   |
+| 4     | Onboarding + receptionist configuration            | Owner completes onboarding (backend done; UI waits for frontend scaffold) |
 | 5     | LangGraph agent + business tools                   | Agent tool tests pass                        |
 | 6     | Knowledge base + RAG                               | Upload, retrieve with tenant filter          |
 | 7     | Browser voice simulator                            | Talk to receptionist in browser              |
