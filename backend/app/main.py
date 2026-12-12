@@ -14,9 +14,11 @@ from fastapi.responses import FileResponse
 from app.core.config import INSECURE_DEFAULT_JWT_SECRET, get_settings
 from app.core.db import check_mongo, close_client, ensure_indexes, get_database
 from app.modules.agents.router import router as agent_router
+from app.modules.appointments.router import router as appointments_router
 from app.modules.authentication.router import router as auth_router
 from app.modules.businesses.router import router as business_router
 from app.modules.knowledge_base.router import router as knowledge_router
+from app.modules.leads.router import router as crm_router
 from app.modules.organizations.router import router as organizations_router
 from app.modules.receptionist.router import router as receptionist_router
 from app.modules.voice.router import router as voice_router
@@ -61,6 +63,8 @@ app.include_router(receptionist_router)
 app.include_router(agent_router)
 app.include_router(knowledge_router)
 app.include_router(voice_router)
+app.include_router(appointments_router)
+app.include_router(crm_router)
 
 
 @app.get("/simulator", include_in_schema=False)

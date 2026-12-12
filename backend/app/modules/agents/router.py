@@ -1,10 +1,9 @@
-"""Text test endpoints for the agent, and the list of captured leads."""
+"""Text test endpoints for the agent."""
 from fastapi import APIRouter, Depends
 from motor.motor_asyncio import AsyncIOMotorDatabase
 from pydantic import BaseModel, Field
 
 from app.core.db import get_database
-from app.core.tenant import TenantCollection
 from app.modules.agents import service
 from app.modules.agents.graph import get_llm
 from app.modules.authentication.dependencies import AuthContext, require_permission
@@ -43,14 +42,3 @@ async def message(
     turn = await service.send_message(db, ctx.organization_id, session_id, body.text, llm)
     await mark_step_complete(db, ctx.organization_id, "test_call")
     return turn
-
-
-@router.get("/leads")
-async def list_leads(
-    ctx: AuthContext = Depends(require_permission("leads:manage")),
-    db: AsyncIOMotorDatabase = Depends(get_database),
-):
-    docs = await TenantCollection(db.leads, ctx.organization_id).find_many(
-        sort=[("created_at", -1)])
-    keys = ("name", "phone", "email", "interest", "service_requested", "source", "status", "created_at")
-    return [{"id": str(d["_id"]), **{k: d.get(k) for k in keys}} for d in docs]

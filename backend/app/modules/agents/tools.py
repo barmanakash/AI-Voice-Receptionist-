@@ -9,6 +9,7 @@ from app.core.security import utcnow
 from app.core.tenant import TenantCollection
 from app.core.text import MIN_RELEVANCE, keywords, relevance
 from app.core.validators import normalize_phone
+from app.modules.agents.booking_tools import BOOKING_TOOLS
 from app.modules.knowledge_base import store as knowledge
 
 DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
@@ -128,10 +129,8 @@ async def end_call(ctx, args: NoArgs):
     return {"ended": True}
 
 
-async def booking_unavailable(ctx, args: NoArgs):
-    return {"available": False,
-            "note": "Booking and confirmations are not available yet. Do not confirm any "
-                    "appointment. Offer to record the request as a lead for staff to follow up."}
+async def confirmation_unavailable(ctx, args: NoArgs):
+    return {"sent": False, "note": "Confirmation messages are not available yet."}
 
 
 TOOLS = {
@@ -143,11 +142,8 @@ TOOLS = {
     "create_lead": (create_lead, LeadArgs, "Record the caller's interest for staff follow-up. Needs saved name and phone."),
     "transfer_to_human": (transfer_to_human, ReasonArgs, "Use when the caller asks for a person or you cannot help."),
     "end_call": (end_call, NoArgs, "End the conversation after the caller says goodbye."),
-    **{
-        name: (booking_unavailable, NoArgs, f"{name.replace('_', ' ')} (not available yet).")
-        for name in ("check_appointment_availability", "book_appointment",
-                     "reschedule_appointment", "cancel_appointment", "send_confirmation")
-    },
+    "send_confirmation": (confirmation_unavailable, NoArgs, "Send a confirmation (not available yet)."),
+    **BOOKING_TOOLS,
 }
 
 

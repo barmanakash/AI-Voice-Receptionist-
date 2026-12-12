@@ -46,6 +46,12 @@ async def ensure_indexes(db: AsyncIOMotorDatabase) -> None:
     await db.receptionists.create_index("organization_id", unique=True)
     # Phase 5: leads captured by the agent, and temporary text-test conversations.
     await db.leads.create_index([("organization_id", 1), ("created_at", -1)])
+    # Phase 9: the unique lock index is what prevents double booking.
+    await db.appointments.create_index(
+        [("organization_id", 1), ("locks", 1)], unique=True,
+        partialFilterExpression={"locks": {"$exists": True}})
+    await db.appointments.create_index([("organization_id", 1), ("start_at", 1)])
+    await db.customers.create_index([("organization_id", 1), ("phone", 1)], unique=True)
     await db.agent_sessions.create_index([("organization_id", 1), ("updated_at", -1)])
     # Mongo deletes expired test conversations automatically (they contain personal details).
     await db.agent_sessions.create_index("expires_at", expireAfterSeconds=0)
