@@ -4,6 +4,8 @@ import {
   BACKEND_URL,
   REFRESH_COOKIE,
   clearAuthCookies,
+  clientIp,
+  forwardedFor,
   isSameOrigin,
   setAuthCookies,
   type Tokens,
@@ -21,6 +23,7 @@ export async function POST(
   if (!isSameOrigin(req)) {
     return NextResponse.json({ detail: "Cross-site request blocked" }, { status: 403 });
   }
+  const ip = clientIp(req); // the backend limits login attempts per address: use the user's, not ours
 
   if (action === "logout") {
     const store = await cookies();
@@ -29,7 +32,7 @@ export async function POST(
       // Best effort: revoke the refresh token on the server too.
       await fetch(`${BACKEND_URL}/auth/logout`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...forwardedFor(ip) },
         body: JSON.stringify({ refresh_token: refreshToken }),
         cache: "no-store",
       }).catch(() => undefined);
@@ -53,7 +56,7 @@ export async function POST(
   try {
     res = await fetch(`${BACKEND_URL}/auth/${action}`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...forwardedFor(ip) },
       body: JSON.stringify(body),
       cache: "no-store",
     });

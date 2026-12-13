@@ -4,6 +4,8 @@ import {
   ACCESS_COOKIE,
   BACKEND_URL,
   clearAuthCookies,
+  clientIp,
+  forwardedFor,
   isSameOrigin,
   refreshTokens,
 } from "@/lib/backend";
@@ -32,12 +34,14 @@ async function handle(req: NextRequest, ctx: { params: Promise<{ path: string[] 
   const url = `${BACKEND_URL}/${path.map(encodeURIComponent).join("/")}${req.nextUrl.search}`;
   const body = SAFE_METHODS.has(req.method) ? undefined : await req.arrayBuffer();
   const contentType = req.headers.get("content-type");
+  const ip = clientIp(req); // so the backend rate-limits each user separately, not the whole site
 
   const forward = (token: string) =>
     fetch(url, {
       method: req.method,
       headers: {
         ...(contentType ? { "Content-Type": contentType } : {}),
+        ...forwardedFor(ip),
         Authorization: `Bearer ${token}`,
       },
       body,
@@ -47,7 +51,7 @@ async function handle(req: NextRequest, ctx: { params: Promise<{ path: string[] 
   const store = await cookies();
   let token = store.get(ACCESS_COOKIE)?.value;
   if (!token) {
-    token = (await refreshTokens())?.access_token;
+    token = (await refreshTokens(ip))?.access_token;
   }
   if (!token) {
     return NextResponse.json({ detail: "Not authenticated" }, { status: 401 });
@@ -57,7 +61,7 @@ async function handle(req: NextRequest, ctx: { params: Promise<{ path: string[] 
   try {
     upstream = await forward(token);
     if (upstream.status === 401) {
-      const fresh = await refreshTokens();
+      const fresh = await refreshTokens(ip);
       if (!fresh) {
         await clearAuthCookies();
         return NextResponse.json({ detail: "Not authenticated" }, { status: 401 });

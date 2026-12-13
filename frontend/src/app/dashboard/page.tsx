@@ -26,6 +26,13 @@ function StepIcon({ status }: { status: OnboardingStep["status"] }) {
   return <Circle size={20} />;
 }
 
+const STEP_PAGES: Record<string, string> = {
+  receptionist: "/dashboard/receptionist",
+  knowledge_base: "/dashboard/knowledge-base",
+  phone_number: "/dashboard/phone-numbers",
+  test_call: "/dashboard/receptionist",
+};
+
 export default function OverviewPage() {
   const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/auth/me") });
   const onboarding = useQuery({
@@ -94,6 +101,9 @@ export default function OverviewPage() {
                   <Typography variant="body2" sx={{ flexGrow: 1 }}>
                     {step.title}
                   </Typography>
+                  <Button size="small" href={STEP_PAGES[step.key] ?? "/dashboard/setup"}>
+                    Open
+                  </Button>
                   <Chip
                     label={STATUS_LABEL[step.status]}
                     size="small"
@@ -104,10 +114,9 @@ export default function OverviewPage() {
               ))}
             </Stack>
 
-            <Alert severity="info">
-              The screens for completing each step are not built yet. For now the steps are
-              completed through the API.
-            </Alert>
+            <Button variant="contained" href="/dashboard/setup" sx={{ alignSelf: "flex-start" }}>
+              Continue setup
+            </Button>
           </Stack>
         )}
       </Paper>

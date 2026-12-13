@@ -47,11 +47,26 @@ export async function clearAuthCookies(): Promise<void> {
  */
 const inflight = new Map<string, Promise<Tokens | null>>();
 
-async function callRefresh(refreshToken: string): Promise<Tokens | null> {
+/**
+ * The real address of the person using the browser, as set by Nginx (X-Forwarded-For) in
+ * production. The backend rate-limits per address, so without this every user would look like the
+ * Next.js server and share ONE limit. Only IP-looking text is accepted; null when unknown (dev).
+ */
+export function clientIp(req: NextRequest): string | null {
+  const forwarded = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  const candidate = forwarded || req.headers.get("x-real-ip")?.trim() || "";
+  return /^[0-9a-fA-F:.]{3,45}$/.test(candidate) ? candidate : null;
+}
+
+export function forwardedFor(ip: string | null | undefined): Record<string, string> {
+  return ip ? { "X-Forwarded-For": ip } : {};
+}
+
+async function callRefresh(refreshToken: string, ip?: string | null): Promise<Tokens | null> {
   try {
     const res = await fetch(`${BACKEND_URL}/auth/refresh`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...forwardedFor(ip) },
       body: JSON.stringify({ refresh_token: refreshToken }),
       cache: "no-store",
     });
@@ -62,14 +77,14 @@ async function callRefresh(refreshToken: string): Promise<Tokens | null> {
   }
 }
 
-export async function refreshTokens(): Promise<Tokens | null> {
+export async function refreshTokens(ip?: string | null): Promise<Tokens | null> {
   const store = await cookies();
   const refreshToken = store.get(REFRESH_COOKIE)?.value;
   if (!refreshToken) return null;
 
   let pending = inflight.get(refreshToken);
   if (!pending) {
-    pending = callRefresh(refreshToken);
+    pending = callRefresh(refreshToken, ip);
     inflight.set(refreshToken, pending);
     setTimeout(() => inflight.delete(refreshToken), 30_000);
   }

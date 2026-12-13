@@ -51,6 +51,32 @@ export async function api<T>(
   return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
 }
 
+/** A list endpoint that reports its total in the X-Total-Count header (e.g. GET /calls). */
+export async function apiPaged<T>(path: string): Promise<{ items: T[]; total: number }> {
+  const res = await fetch(`/api/proxy${path}`);
+  if (res.status === 401 && typeof window !== "undefined") {
+    window.location.assign("/login");
+    throw new ApiError(401, "Please sign in again.");
+  }
+  if (!res.ok) throw await readError(res);
+  const items = (await res.json()) as T[];
+  const total = Number(res.headers.get("X-Total-Count"));
+  return { items, total: Number.isFinite(total) && total >= items.length ? total : items.length };
+}
+
+/** Upload one file as multipart form data (the browser sets the boundary itself). */
+export async function apiUpload<T>(path: string, file: File): Promise<T> {
+  const body = new FormData();
+  body.append("file", file);
+  const res = await fetch(`/api/proxy${path}`, { method: "POST", body });
+  if (res.status === 401 && typeof window !== "undefined") {
+    window.location.assign("/login");
+    throw new ApiError(401, "Please sign in again.");
+  }
+  if (!res.ok) throw await readError(res);
+  return (await res.json()) as T;
+}
+
 /** login / register / logout. Never redirects (a wrong password is a normal 401). */
 export async function authRequest(
   action: "login" | "register" | "logout",

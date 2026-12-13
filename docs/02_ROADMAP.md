@@ -16,7 +16,7 @@ not mean they have been run against real services. Run `pytest -q` in `backend/`
 | 6  | Knowledge base + RAG | Code present (`modules/knowledge_base`). No dedicated test file found |
 | 7  | Browser voice simulator | Code present (`static/simulator.html`, served at `/simulator`) |
 | 8  | STT/TTS adapters | Code present (`modules/voice`, `requirements-voice.txt`). No dedicated test file found. Hindi quality and reply delay unmeasured |
-| 9  | Appointments + CRM | Appointments and leads present, tests in `test_booking.py`. **No separate customers (CRM) module** |
+| 9  | Appointments + CRM | Appointments and leads present, tests in `test_booking.py`. Leads and customers (list, search, edit, CSV export) are in `modules/leads` |
 | 10 | Call history + analytics | Done at API level, tests in `test_calls.py` (details below). No dashboard UI |
 | 11 | Real telephony provider | Exotel adapter, audio and runner with tests. **Never tested with a live account** (`03_TELEPHONY.md`) |
 | 12 | Notifications | Code present, console email tested in `test_security.py`. Real SMTP and WhatsApp not tested live |
@@ -32,7 +32,7 @@ not mean they have been run against real services. Run `pytest -q` in `backend/`
 - Super Admin area (platform organizations, subscriptions, usage, system health).
 - `audit_logs` module (only request lines in the server log exist) and `integrations` module.
 - Email verification, forgot password and password reset.
-- Customers (CRM) records beyond leads, and CSV export of calls, customers and leads.
+- CSV export of call history (leads and customers export already exists).
 - Live-call monitoring page, live transfer to staff, outbound calls, DTMF, call recording.
 - Cloud STT/TTS/LLM adapters (local models only).
 
